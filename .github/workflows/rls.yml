@@ -1,0 +1,45 @@
+name: rls
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Isolation suite
+        run: ./tests/run.sh
+
+      # The gate that matters: if someone loosens a policy, this job must go
+      # red. Mutation testing is what keeps that promise honest.
+      - name: Mutation check
+        run: ./tests/mutation.sh
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+        working-directory: app
+      - run: npm run typecheck
+        working-directory: app
